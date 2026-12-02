@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sekuryse</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="app">
+
+<nav class="side" aria-label="Navigation">
+  <div class="brand">Se<span class="ku">ku</span>ryse</div>
+  <button class="nav on" data-view="home"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>Verrouiller</button>
+  <button class="nav" data-view="vault"><svg viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Mon coffre</button>
+  <button class="nav" data-view="recovery"><svg viewBox="0 0 24 24"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg>Clé de secours</button>
+  <button class="nav" data-view="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg>Paramètres</button>
+  <div class="offline"><b><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg>100 % hors ligne</b>Aucun compte, aucune télémétrie. Vos fichiers ne quittent jamais cet ordinateur.</div>
+</nav>
+
+<main>
+
+<!-- ACCUEIL -->
+<section id="view-home" class="view on">
+  <h1>Protégez vos fichiers.</h1>
+  <p class="lead">Déposez un fichier ou un dossier, choisissez un mot de passe, c’est verrouillé.</p>
+  <div id="drop" class="drop">
+    <div class="drop-ico"><svg viewBox="0 0 24 24"><rect x="4" y="10" width="16" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/><circle cx="12" cy="15.5" r="1.3"/></svg></div>
+    <div class="drop-title">Glissez vos fichiers ou dossiers ici</div>
+    <div class="muted">ou choisissez-les sur votre ordinateur</div>
+    <div class="row">
+      <button class="btn primary" id="pick-files">Choisir des fichiers</button>
+      <button class="btn ghost" id="pick-folder">Choisir un dossier</button>
+    </div>
+  </div>
+  <div class="trio">
+    <div><b>Chiffrement moderne</b><br>Argon2id + XChaCha20</div>
+    <div><b>Aucun envoi internet</b><br>Tout reste sur votre PC</div>
+    <div><b>Open source</b><br>Le code est vérifiable</div>
+  </div>
+</section>
+
+<!-- VERROUILLER -->
+<section id="view-lock" class="view">
+  <h1>Prêt à verrouiller</h1>
+  <div class="cols">
+    <div class="col-main">
+      <div id="items" class="card list"></div>
+      <div class="row">
+        <button class="btn ghost" id="add-files">Ajouter des fichiers</button>
+        <button class="btn ghost" id="add-folder">Ajouter un dossier</button>
+        <button class="btn link" id="clear-items">Tout retirer</button>
+      </div>
+    </div>
+    <form id="lock-form" class="card panel" autocomplete="off">
+      <div class="panel-title">Choisissez un mot de passe</div>
+      <label>Mot de passe
+        <span class="field"><input id="pw1" type="password" autocomplete="new-password"><button type="button" class="eye" data-eye="pw1" aria-label="Afficher le mot de passe"></button></span>
+      </label>
+      <div class="meter"><span></span><span></span><span></span><span></span></div>
+      <div id="meter-text" class="small muted">Utilisez une phrase longue : c’est la meilleure protection.</div>
+      <label>Confirmer
+        <span class="field"><input id="pw2" type="password" autocomplete="new-password"><button type="button" class="eye" data-eye="pw2" aria-label="Afficher le mot de passe"></button></span>
+      </label>
+      <div id="pw-error" class="error" role="alert" hidden></div>
+      <label class="check"><input type="checkbox" id="opt-recovery" checked>Créer une clé de secours (recommandé)</label>
+      <label class="check"><input type="checkbox" id="opt-delete" checked>Supprimer les originaux après le verrouillage</label>
+      <div class="notice warn">Si vous oubliez le mot de passe et perdez la clé de secours, vos fichiers seront perdus pour toujours.</div>
+      <button class="btn primary big" id="lock-btn" type="submit">Verrouiller</button>
+    </form>
+  </div>
+</section>
+
+<!-- COFFRE -->
+<section id="view-vault" class="view">
+  <div class="head">
+    <div><h1>Mon coffre</h1><p class="lead" id="vault-count"></p></div>
+    <button class="btn ghost" id="open-sekury">Ouvrir un fichier .sekury</button>
+  </div>
+  <div id="vault-list" class="card list"></div>
+  <div class="notice info">Les fichiers .sekury restent sur votre ordinateur, à l’endroit où vous les avez verrouillés. Ils peuvent être copiés ou envoyés sans risque : seul le mot de passe les ouvre. Cette liste n’est qu’un raccourci.</div>
+</section>
+
+<!-- CLE DE SECOURS -->
+<section id="view-recovery" class="view">
+  <h1>Clé de secours</h1>
+  <div class="card text">
+    <p>Quand vous verrouillez, Sekuryse peut créer une <b>clé de secours</b> de 52 caractères. Elle ouvre vos fichiers si vous oubliez votre mot de passe.</p>
+    <p><b>Elle n’est montrée qu’une seule fois</b>, au moment du verrouillage. Sekuryse ne la garde nulle part et personne ne peut la retrouver pour vous.</p>
+    <ul>
+      <li>Notez-la sur papier, ou enregistrez-la dans un gestionnaire de mots de passe.</li>
+      <li>Ne la rangez pas dans le même dossier que vos fichiers verrouillés.</li>
+      <li>Pour l’utiliser : dans « Mon coffre », cliquez sur Déverrouiller puis « Utiliser la clé de secours ».</li>
+    </ul>
+  </div>
+</section>
+
+<!-- PARAMETRES -->
+<section id="view-settings" class="view">
+  <h1>Paramètres</h1>
+  <div class="card text">
+    <div class="setting"><div><b>Thème</b><div class="muted small">Clair ou sombre</div></div>
+      <div class="seg" role="group" aria-label="Thème"><button data-theme="light">Clair</button><button data-theme="dark">Sombre</button></div></div>
+  </div>
+  <div class="card text">
+    <b>À propos</b>
+    <p class="muted">Sekuryse 0.1.0 · Licence MIT · Aucune connexion internet, aucun compte, aucune télémétrie.</p>
+    <p class="muted">Ce logiciel n’a pas encore été audité par un expert indépendant. Il utilise des bibliothèques de chiffrement reconnues (Argon2id et XChaCha20-Poly1305).</p>
+    <p class="muted">Limite connue : la suppression des originaux est « au mieux ». Sur un SSD, ou avec OneDrive / l’historique des fichiers Windows, des copies peuvent subsister.</p>
+  </div>
+</section>
+
+</main>
+</div>
+
+<!-- fenêtre : progression -->
+<div id="dlg-progress" class="overlay" hidden>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="prog-title">
+    <div class="panel-title" id="prog-title">Verrouillage en cours…</div>
+    <div class="bar"><span id="bar"></span></div>
+    <div class="small muted" id="prog-text">Ne fermez pas Sekuryse.</div>
+  </div>
+</div>
+
+<!-- fenêtre : résultat du verrouillage -->
+<div id="dlg-done" class="overlay" hidden>
+  <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="done-title">
+    <div class="panel-title" id="done-title">C’est verrouillé</div>
+    <p id="done-text" class="muted"></p>
+    <div id="done-recovery" hidden>
+      <div class="notice warn"><b>Votre clé de secours.</b> Elle n’est affichée qu’une seule fois. Notez-la maintenant, ailleurs que sur cet ordinateur si possible.</div>
+      <div id="rk" class="rk" tabindex="0"></div>
+      <div class="row"><button class="btn ghost" id="copy-rk" type="button">Copier la clé</button><span id="copy-ok" class="small muted"></span></div>
+      <label class="check"><input type="checkbox" id="rk-noted">J’ai noté ma clé de secours</label>
+    </div>
+    <div id="done-warn" class="notice warn" hidden></div>
+    <div class="row end"><button class="btn primary" id="done-close" type="button">Terminer</button></div>
+  </div>
+</div>
+
+<!-- fenêtre : déverrouiller -->
+<div id="dlg-unlock" class="overlay" hidden>
+  <form class="dialog" id="unlock-form" role="dialog" aria-modal="true" aria-labelledby="unlock-title" autocomplete="off">
+    <div class="panel-title" id="unlock-title">Déverrouiller</div>
+    <div class="muted small" id="unlock-name"></div>
+    <label><span id="unlock-label">Mot de passe</span>
+      <span class="field"><input id="unlock-secret" type="password" autocomplete="off"><button type="button" class="eye" data-eye="unlock-secret" aria-label="Afficher"></button></span>
+    </label>
+    <label class="check"><input type="checkbox" id="use-recovery">Utiliser la clé de secours</label>
+    <label class="check"><input type="checkbox" id="del-container">Supprimer le fichier .sekury après (sinon il est conservé)</label>
+    <div id="unlock-error" class="error" role="alert" hidden></div>
+    <div class="row end">
+      <button class="btn ghost" id="unlock-cancel" type="button">Annuler</button>
+      <button class="btn primary" id="unlock-go" type="submit">Déverrouiller</button>
+    </div>
+  </form>
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

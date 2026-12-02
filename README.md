@@ -22,7 +22,7 @@ Les fichiers sont réellement **chiffrés** (pas simplement cachés) dans un fic
 ## Organisation
 
 - `core/` : moteur de chiffrement (Rust) avec tests automatiques
-- `app/` : interface (Tauri) — à venir, d'après la maquette validée
+- `app/` : application de bureau (Tauri + interface HTML/CSS/JS) qui utilise le moteur `core/`
 
 ## Tester le moteur
 
