@@ -247,8 +247,38 @@ fn vault_forget(app: AppHandle, path: String) {
     vault_save(&app, &v);
 }
 
+/// Chemins reçus au lancement (double-clic sur un .sekury, clic droit « Verrouiller avec Sekuryse »).
+#[tauri::command]
+fn launch_args() -> Vec<String> {
+    std::env::args().skip(1).filter(|a| Path::new(a).exists()).collect()
+}
+
+/// Ouvre un fichier avec le programme par défaut de Windows (ou un dossier dans l'Explorateur).
+#[tauri::command]
+fn open_path(path: String) -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        std::process::Command::new("explorer").arg(&path).spawn().map_err(|e| e.to_string())?;
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = path;
+        Err("non pris en charge sur ce système".into())
+    }
+}
+
 fn main() {
     tauri::Builder::default()
+        // Une seule fenêtre : un second lancement (autre double-clic) envoie ses fichiers à la première.
+        .plugin(tauri_plugin_single_instance::init(|app, argv, _cwd| {
+            let paths: Vec<String> = argv.into_iter().skip(1).filter(|a| Path::new(a).exists()).collect();
+            let _ = app.emit("open-paths", paths);
+            if let Some(w) = app.get_webview_window("main") {
+                let _ = w.unminimize();
+                let _ = w.set_focus();
+            }
+        }))
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             describe_paths,
@@ -256,7 +286,9 @@ fn main() {
             unlock_item,
             vault_list,
             vault_add,
-            vault_forget
+            vault_forget,
+            launch_args,
+            open_path
         ])
         .run(tauri::generate_context!())
         .expect("erreur au lancement de Sekuryse");

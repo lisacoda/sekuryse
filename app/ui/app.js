@@ -65,13 +65,15 @@ document.querySelectorAll(".eye").forEach((b) => {
 let items = [];
 async function addPaths(paths) {
   if (!paths || !paths.length) return;
-  const have = new Set(items.map((i) => i.path));
-  const infos = await invoke("describe_paths", { paths: paths.filter((p) => !have.has(p)) });
-  // un fichier .sekury déposé : on propose de le déverrouiller
-  if (infos.length === 1 && !infos[0].is_dir && infos[0].name.toLowerCase().endsWith(".sekury") && !items.length) {
-    openUnlock(infos[0].path, infos[0].name);
+  // un fichier .sekury (double-clic ou glissé) : on demande le mot de passe
+  const sek = paths.find((p) => p.toLowerCase().endsWith(".sekury"));
+  if (sek) {
+    try { await invoke("vault_add", { path: sek }); } catch (_) {}
+    openUnlock(sek, sek.split(/[\\/]/).pop());
     return;
   }
+  const have = new Set(items.map((i) => i.path));
+  const infos = await invoke("describe_paths", { paths: paths.filter((p) => !have.has(p)) });
   items = items.concat(infos);
   renderItems();
   show("lock");
@@ -254,6 +256,7 @@ function openUnlock(path, name) {
   $("unlock-secret").type = "password";
   $("use-recovery").checked = false;
   $("del-container").checked = false;
+  $("open-after").checked = true;
   $("unlock-error").hidden = true;
   $("unlock-label").textContent = "Mot de passe";
   $("unlock-go").disabled = false;
@@ -280,6 +283,7 @@ $("unlock-form").addEventListener("submit", async (ev) => {
     });
     $("unlock-secret").value = "";
     $("dlg-unlock").hidden = true;
+    if ($("open-after").checked && restored.length) { try { await invoke("open_path", { path: restored[0] }); } catch (_) {} }
     show("vault");
     const names = restored.map((r) => r.split(/[\\/]/).pop()).join(", ");
     $("vault-count").textContent = `Déverrouillé : ${names}`;
@@ -294,3 +298,7 @@ $("unlock-form").addEventListener("submit", async (ev) => {
 document.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && !$("dlg-unlock").hidden) $("unlock-cancel").click();
 });
+
+// ---------- fichiers reçus du système (double-clic, clic droit, 2e lancement)
+T.event.listen("open-paths", (e) => addPaths(e.payload));
+invoke("launch_args").then((p) => { if (p && p.length) addPaths(p); });

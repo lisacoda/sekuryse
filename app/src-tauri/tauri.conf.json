@@ -26,7 +26,9 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": [
+      "nsis"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",
@@ -38,8 +40,22 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["French", "English"]
+        "languages": [
+          "French",
+          "English"
+        ],
+        "installerHooks": "./hooks.nsh"
       }
-    }
+    },
+    "fileAssociations": [
+      {
+        "ext": [
+          "sekury"
+        ],
+        "name": "Fichier Sekuryse",
+        "description": "Fichier verrouillé avec Sekuryse",
+        "role": "Editor"
+      }
+    ]
   }
 }
