@@ -1,0 +1,27 @@
+name: Installateur Windows
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Installer les dépendances
+        run: npm install
+        working-directory: app
+      - name: Générer les icônes
+        run: npx tauri icon app-icon.png
+        working-directory: app
+      - name: Construire l'installateur
+        run: npx tauri build
+        working-directory: app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Sekuryse-installateur-windows
+          path: app/src-tauri/target/release/bundle/nsis/*.exe
