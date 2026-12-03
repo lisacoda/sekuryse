@@ -11,3 +11,24 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - run: cargo test --release
         working-directory: core
+  protect:
+    name: Vérification PDF et Office
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Outils de vérification indépendants
+        run: pip install pypdf cryptography msoffcrypto-tool python-docx openpyxl python-pptx reportlab
+      - name: Créer des fichiers d'exemple
+        run: python tools/make_fixtures.py "$RUNNER_TEMP/fixtures"
+      - name: Protéger avec Sekuryse
+        run: cargo test --release export_samples -- --nocapture
+        working-directory: core
+        env:
+          SEKURY_FIXTURES: ${{ runner.temp }}/fixtures
+          SEKURY_OUT: ${{ runner.temp }}/protected
+      - name: Vérifier avec des outils indépendants
+        run: python tools/verify_protect.py "$RUNNER_TEMP/fixtures" "$RUNNER_TEMP/protected"
