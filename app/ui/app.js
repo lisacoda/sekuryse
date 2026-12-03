@@ -95,8 +95,19 @@ function renderItems() {
     row.append(g, x);
     box.appendChild(row);
   });
+  updateNativeBox();
   const n = items.length;
   $("lock-btn").textContent = n > 1 ? `Verrouiller ${n} éléments` : "Verrouiller";
+}
+const NATIVE_RE = /\.(pdf|docx|xlsx|pptx|docm|xlsm|pptm)$/i;
+let nativeShown = false;
+function updateNativeBox() {
+  const has = items.some((i) => !i.is_dir && NATIVE_RE.test(i.name));
+  $("native-box").hidden = !has;
+  // première apparition : on décoche la suppression des originaux par prudence
+  if (has && !nativeShown) { $("opt-delete").checked = false; }
+  if (!has) { $("opt-delete").checked = true; }
+  nativeShown = has;
 }
 async function pick(directory) {
   const r = await T.dialog.open({ multiple: true, directory });
@@ -146,6 +157,9 @@ function resetLockForm() {
   $("pw1").value = ""; $("pw2").value = "";
   $("pw1").dispatchEvent(new Event("input"));
   $("pw-error").hidden = true;
+  nativeShown = false;
+  $("native-box").hidden = true;
+  $("opt-delete").checked = true;
 }
 $("lock-form").addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -168,11 +182,12 @@ $("lock-form").addEventListener("submit", async (ev) => {
     $("prog-text").textContent = `${pct} % · ${fmtSize(done)} sur ${fmtSize(total)}`;
   });
   try {
-    const res = await invoke("lock_items", {
+    const res = await invoke("protect_items", {
       paths: items.map((i) => i.path),
       password: pw,
       recovery: $("opt-recovery").checked,
       deleteOriginals: $("opt-delete").checked,
+      native: $("opt-native").checked && !$("native-box").hidden,
     });
     dlg.hidden = true;
     showDone(res);
@@ -189,17 +204,39 @@ $("lock-form").addEventListener("submit", async (ev) => {
 });
 function renderItemsSilently() { $("items").innerHTML = ""; }
 
+let lastHadVault = false;
 function showDone(res) {
-  const name = res.out_path.split(/[\\/]/).pop();
-  $("done-text").textContent = `Fichier créé : ${name}. Il se trouve à côté de vos originaux.`;
+  const locked = res.locked;
+  lastHadVault = !!locked;
+  const parts = [];
+  if (res.natives.length) parts.push(`${res.natives.filter((n) => n.out_path).length} document(s) protégé(s) en gardant leur format`);
+  if (locked) parts.push(`coffre ${locked.out_path.split(/[\\/]/).pop()} créé`);
+  $("done-text").textContent = parts.join(" · ") + ". Les nouveaux fichiers sont à côté de vos originaux.";
+
+  const nb = $("done-natives");
+  nb.innerHTML = "";
+  nb.hidden = !res.natives.length;
+  res.natives.forEach((n) => {
+    const row = el("div", "vrow");
+    row.appendChild(el("span", "ico", SVG_LOCK));
+    const g = el("span"); g.style.cssText = "flex:1;min-width:0";
+    const t = el("div"); t.style.cssText = "font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    t.textContent = n.out_path ? n.out_path.split(/[\\/]/).pop() : n.name;
+    const d = el("div", n.error ? "error small" : "muted small");
+    d.textContent = n.error ? n.error : "Protégé. Ouvrez-le pour tester : le code est demandé." + (n.deleted ? " Original supprimé." : "");
+    g.append(t, d); row.appendChild(g); nb.appendChild(row);
+  });
+
   const rk = $("done-recovery");
-  rk.hidden = !res.recovery_key;
+  const key = locked && locked.recovery_key;
+  rk.hidden = !key;
   $("rk-noted").checked = false;
   $("copy-ok").textContent = "";
-  if (res.recovery_key) $("rk").textContent = res.recovery_key;
+  if (key) $("rk").textContent = key;
+  const failures = locked ? locked.delete_failures : [];
   const w = $("done-warn");
-  w.hidden = !res.delete_failures.length;
-  if (res.delete_failures.length) w.textContent = "Certains originaux n’ont pas pu être supprimés. Supprimez-les vous-même : " + res.delete_failures.join(", ");
+  w.hidden = !failures.length;
+  if (failures.length) w.textContent = "Certains originaux n’ont pas pu être supprimés. Supprimez-les vous-même : " + failures.join(", ");
   updateDoneBtn();
   $("dlg-done").hidden = false;
   $("done-close").focus();
@@ -213,7 +250,7 @@ $("copy-rk").onclick = async () => {
   try { await navigator.clipboard.writeText($("rk").textContent); $("copy-ok").textContent = "Copiée. Collez-la dans un endroit sûr, puis videz le presse-papiers."; }
   catch (_) { $("copy-ok").textContent = "Copie impossible : sélectionnez la clé et copiez-la à la main."; }
 };
-$("done-close").onclick = () => { $("rk").textContent = ""; $("dlg-done").hidden = true; show("vault"); };
+$("done-close").onclick = () => { $("rk").textContent = ""; $("dlg-done").hidden = true; show(lastHadVault ? "vault" : "home"); };
 
 // ---------- coffre
 async function loadVault() {

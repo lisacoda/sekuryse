@@ -63,6 +63,9 @@
         <span class="field"><input id="pw2" type="password" autocomplete="new-password"><button type="button" class="eye" data-eye="pw2" aria-label="Afficher le mot de passe"></button></span>
       </label>
       <div id="pw-error" class="error" role="alert" hidden></div>
+      <div id="native-box" hidden>
+        <label class="check"><input type="checkbox" id="opt-native" checked><span>Garder le format des PDF et documents Word, Excel, PowerPoint : ils s’ouvriront partout avec le code, sans installer Sekuryse. <span class="muted">Pas de clé de secours pour ces fichiers.</span></span></label>
+      </div>
       <label class="check"><input type="checkbox" id="opt-recovery" checked>Créer une clé de secours (recommandé)</label>
       <label class="check"><input type="checkbox" id="opt-delete" checked>Supprimer les originaux après le verrouillage</label>
       <div class="notice warn">Si vous oubliez le mot de passe et perdez la clé de secours, vos fichiers seront perdus pour toujours.</div>
@@ -127,6 +130,7 @@
   <div class="dialog wide" role="dialog" aria-modal="true" aria-labelledby="done-title">
     <div class="panel-title" id="done-title">C’est verrouillé</div>
     <p id="done-text" class="muted"></p>
+    <div id="done-natives" class="card list" hidden></div>
     <div id="done-recovery" hidden>
       <div class="notice warn"><b>Votre clé de secours.</b> Elle n’est affichée qu’une seule fois. Notez-la maintenant, ailleurs que sur cet ordinateur si possible.</div>
       <div id="rk" class="rk" tabindex="0"></div>

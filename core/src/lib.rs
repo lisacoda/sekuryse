@@ -24,6 +24,8 @@ use std::io::{self, BufRead, BufReader, BufWriter, Read, Write};
 use std::path::{Path, PathBuf};
 use zeroize::Zeroizing;
 
+pub mod protect;
+
 pub const CHUNK: usize = 64 * 1024;
 const TAG: usize = 16;
 const MAGIC: &[u8; 6] = b"SEKURY";
@@ -49,6 +51,8 @@ pub enum Error {
     /// Un élément du même nom existe déjà à l'endroit de la restauration.
     AlreadyExists(PathBuf),
     InvalidParams,
+    /// Erreur de protection native (PDF / Office).
+    Other(String),
 }
 
 impl fmt::Display for Error {
@@ -63,6 +67,7 @@ impl fmt::Display for Error {
             Error::InvalidRecoveryKey => write!(f, "clé de secours invalide"),
             Error::AlreadyExists(p) => write!(f, "existe déjà : {}", p.display()),
             Error::InvalidParams => write!(f, "paramètres de sécurité invalides"),
+            Error::Other(m) => write!(f, "{m}"),
         }
     }
 }
@@ -174,6 +179,10 @@ impl Header {
 }
 
 // ---------------------------------------------------------------- crypto de base
+
+pub fn random_bytes<const N: usize>() -> [u8; N] {
+    random()
+}
 
 fn random<const N: usize>() -> [u8; N] {
     let mut b = [0u8; N];

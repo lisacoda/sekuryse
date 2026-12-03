@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+use sekury_core::protect::{native_kind, protect_native};
 use sekury_core::{lock, shred_path, unlock, verify, LockOptions, Secret};
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -120,7 +121,6 @@ struct Progress {
     total: u64,
 }
 
-#[tauri::command]
 async fn lock_items(
     app: AppHandle,
     paths: Vec<String>,
@@ -180,6 +180,69 @@ async fn lock_items(
     })
     .await
     .map_err(|e| e.to_string())?
+}
+
+#[derive(Serialize)]
+struct NativeResult {
+    name: String,
+    out_path: Option<String>,
+    error: Option<String>,
+    deleted: bool,
+}
+
+#[derive(Serialize)]
+struct ProtectResult {
+    natives: Vec<NativeResult>,
+    locked: Option<LockResult>,
+}
+
+/// Protège les éléments : les PDF et documents Office gardent leur format (si `native`),
+/// tout le reste (dossiers, .txt, photos…) va dans un coffre .sekury.
+#[tauri::command]
+async fn protect_items(
+    app: AppHandle,
+    paths: Vec<String>,
+    password: String,
+    recovery: bool,
+    delete_originals: bool,
+    native: bool,
+) -> Result<ProtectResult, String> {
+    let (native_paths, rest): (Vec<String>, Vec<String>) = if native {
+        paths.into_iter().partition(|p| native_kind(Path::new(p)).is_some())
+    } else {
+        (Vec::new(), paths)
+    };
+
+    let pw = password.clone();
+    let natives = tauri::async_runtime::spawn_blocking(move || {
+        native_paths
+            .iter()
+            .map(|p| {
+                let src = PathBuf::from(p);
+                let name = src.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let parent = src.parent().unwrap_or(Path::new("."));
+                let stem = src.file_stem().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let ext = src.extension().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+                let out = unique_path(parent, &format!("{stem} (protégé)"), &ext);
+                match protect_native(&src, &out, &pw) {
+                    Ok(()) => {
+                        let deleted = delete_originals && shred_path(&src).is_ok();
+                        NativeResult { name, out_path: Some(out.to_string_lossy().into_owned()), error: None, deleted }
+                    }
+                    Err(e) => NativeResult { name, out_path: None, error: Some(e.to_string()), deleted: false },
+                }
+            })
+            .collect::<Vec<_>>()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+
+    let locked = if rest.is_empty() {
+        None
+    } else {
+        Some(lock_items(app, rest, password, recovery, delete_originals).await?)
+    };
+    Ok(ProtectResult { natives, locked })
 }
 
 #[tauri::command]
@@ -282,7 +345,7 @@ fn main() {
         .plugin(tauri_plugin_dialog::init())
         .invoke_handler(tauri::generate_handler![
             describe_paths,
-            lock_items,
+            protect_items,
             unlock_item,
             vault_list,
             vault_add,
